@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+        <head>
+                <title>barcode reader</title>
+                <style>
+                        * {
+                                font-family: monospace;
+                        }
+
+                        body {
+                                width: 100vw;
+                                height: 100vh;
+                        }
+
+                        table, th, td {
+                                border: 1px solid black;
+                                border-collapse: collapse;
+                        }
+
+                        th {
+                                background: lightgray;
+                        }
+
+                        td {
+                                height: 1rem;
+                        }
+
+                        th, td {
+                                padding: 0 1rem;
+                                text-align: center;
+                        }
+
+                        input[type="file"] {
+                                display: none;
+                        }
+
+                        label {
+                                display: block;
+                                background-color: rgb(255, 208, 54);
+                                cursor: pointer;
+                                margin-top: 1rem;
+                                width: min-content;
+                                text-wrap: nowrap;
+                                padding: 0.5rem 2rem;
+                                font-weight: bold;
+                        }
+
+                        label::after {
+                                content: "Upload Image"
+                        }
+
+                        label.loading::after {
+                                content: "Loading...";
+                        }
+                </style>
+                <script type="module" src="https://fastly.jsdelivr.net/npm/barcode-detector@3/dist/es/polyfill.min.js"></script>
+        </head>
+        <body>
+                <table>
+                        <tr>
+                                <th>Product Name</th>
+                                <th>Serving Size</th>
+                                <th>Calories</th>
+                                <th>Carbs</th>
+                                <th>Fat</th>
+                                <th>Protein</th>
+                        </tr>
+                        <tr>
+                                <td id="product-name"></td>
+                                <td id="serving-size"></td>
+                                <td id="calories"></td>
+                                <td id="carbs"></td>
+                                <td id="fat"></td>
+                                <td id="protein"></td>
+                        </tr>
+                </table>
+                <label for="image-upload"></label>
+                <input id="image-upload" type="file" name="barcode" accept="image/*" capture="user">
+                <script type="module">
+                        async function get_product(image) {
+                                const barcodeDetector = new BarcodeDetector({ formats: ["linear_codes"] });
+
+                                const product = await barcodeDetector.detect(image)
+                                        .then(json => json[0].rawValue)
+                                        .then(barcode => fetch(`https://world.openfoodfacts.net/api/v2/product/${barcode}`))
+                                        .then(response => response.json())
+                                        .then(json => json.product)
+                                        .then(product => {
+                                                document.getElementById("product-name").textContent = product.product_name;
+                                                document.getElementById("serving-size").textContent = product.serving_size;
+                                                document.getElementById("calories").textContent = product.nutriments["energy-kcal_serving"] + product.nutriments["energy-kcal_unit"];
+                                                document.getElementById("carbs").textContent = product.nutriments.carbohydrates_serving + product.nutriments.carbohydrates_unit;
+                                                document.getElementById("fat").textContent = product.nutriments.fat_serving + product.nutriments.fat_unit;
+                                                document.getElementById("protein").textContent = product.nutriments.proteins_serving + product.nutriments.proteins_unit;
+                                                return product;
+                                        })
+                                        .then(console.log);
+                        }
+
+                        document.getElementById("image-upload").onchange = async function() {
+                                document.querySelector("label").classList.add("loading");
+                                await get_product(this.files[0]);
+                                document.querySelector("label").classList.remove("loading");
+                        }
+                </script>
+        </body>
+</html>
